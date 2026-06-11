@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BellaCam · Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --night:  #12141d;
+    --night2: #1a1d2b;
+    --line:   #2a2e42;
+    --cream:  #f2ead8;
+    --dim:    #8d93ab;
+    --amber:  #ffb45e;
+    --amber2: #ffd9a8;
+    --mint:   #6fe3ae;
+    --rose:   #ff7a7a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background-color: var(--night);
+    background-image:
+      radial-gradient(1200px 500px at 50% -10%, #1d2133 0%, rgba(18,20,29,0) 60%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23f2ead8' fill-opacity='0.045'%3E%3Cg transform='translate(38 42) rotate(-18)'%3E%3Cellipse cx='0' cy='6' rx='8' ry='6.5'/%3E%3Cellipse cx='-8' cy='-4' rx='3' ry='4'/%3E%3Cellipse cx='0' cy='-7' rx='3' ry='4'/%3E%3Cellipse cx='8' cy='-4' rx='3' ry='4'/%3E%3C/g%3E%3Cg transform='translate(128 120) rotate(14)'%3E%3Cellipse cx='0' cy='6' rx='8' ry='6.5'/%3E%3Cellipse cx='-8' cy='-4' rx='3' ry='4'/%3E%3Cellipse cx='0' cy='-7' rx='3' ry='4'/%3E%3Cellipse cx='8' cy='-4' rx='3' ry='4'/%3E%3C/g%3E%3Cg transform='translate(150 30) rotate(30) scale(0.7)'%3E%3Cellipse cx='0' cy='6' rx='8' ry='6.5'/%3E%3Cellipse cx='-8' cy='-4' rx='3' ry='4'/%3E%3Cellipse cx='0' cy='-7' rx='3' ry='4'/%3E%3Cellipse cx='8' cy='-4' rx='3' ry='4'/%3E%3C/g%3E%3Cg transform='translate(60 150) rotate(-30) scale(0.7)'%3E%3Cellipse cx='0' cy='6' rx='8' ry='6.5'/%3E%3Cellipse cx='-8' cy='-4' rx='3' ry='4'/%3E%3Cellipse cx='0' cy='-7' rx='3' ry='4'/%3E%3Cellipse cx='8' cy='-4' rx='3' ry='4'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    color: var(--cream);
+    font-family: "Nunito", system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 22px 16px 44px;
+  }
+  header { text-align: center; }
+  h1 { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 1.6rem; }
+  h1 em { font-style: normal; color: var(--amber); }
+  .moon { position: fixed; top: 18px; right: 20px; font-size: 1.3rem; opacity: 0.55; pointer-events: none; }
+  .role { color: var(--dim); font-size: 0.85rem; margin-top: 2px; }
+
+  /* ---- cat-face video frame ---- */
+  .frame { position: relative; width: 100%; max-width: 540px; margin-top: 30px; }
+  .ear {
+    position: absolute; top: -15px; width: 44px; height: 30px;
+    transition: transform 0.45s cubic-bezier(.34,1.56,.64,1);
+  }
+  .ear svg { width: 100%; height: 100%; fill: var(--night2); stroke: var(--line); stroke-width: 2; }
+  .ear.left  { left: 9%;  transform-origin: bottom right; transform: rotate(-6deg); }
+  .ear.right { right: 9%; transform-origin: bottom left;  transform: rotate(6deg); }
+  .frame.live .ear.left  { transform: rotate(-16deg) translateY(-5px); }
+  .frame.live .ear.right { transform: rotate(16deg)  translateY(-5px); }
+  .frame.live .ear svg { stroke: var(--mint); }
+
+  .screen {
+    position: relative; border-radius: 22px; overflow: hidden;
+    border: 2px solid var(--line);
+    box-shadow: 0 18px 50px -22px rgba(0,0,0,0.9);
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .frame.live .screen {
+    border-color: var(--mint);
+    box-shadow: 0 0 0 4px rgba(111,227,174,0.12), 0 18px 50px -22px rgba(0,0,0,0.9);
+  }
+  video { display: block; width: 100%; aspect-ratio: 3/4; object-fit: cover; background: #07080d; }
+
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px;
+    background: radial-gradient(closest-side, #11131c, #0a0b12);
+    color: var(--dim); font-size: 0.9rem; text-align: center; padding: 20px;
+  }
+  .overlay .cat { font-size: 3rem; }
+  .frame.live .overlay { display: none; }
+
+  .live-tag {
+    position: absolute; top: 12px; left: 12px; display: none;
+    background: rgba(13,15,22,0.78); backdrop-filter: blur(4px);
+    border-radius: 999px; padding: 6px 13px; font-size: 0.75rem; font-weight: 700;
+    color: var(--mint); letter-spacing: 0.06em;
+  }
+  .frame.live .live-tag { display: block; }
+
+  .watchers {
+    position: absolute; top: 12px; right: 12px; display: none; z-index: 2;
+    background: rgba(13,15,22,0.78); backdrop-filter: blur(4px);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 13px; font-size: 0.82rem; font-weight: 700; color: var(--cream);
+  }
+  .watchers b { color: var(--mint); }
+  .frame.live .watchers { display: block; }
+
+  /* ---- status ---- */
+  .status {
+    margin-top: 16px; width: 100%; max-width: 540px;
+    background: var(--night2); border: 1px solid var(--line); border-radius: 999px;
+    padding: 11px 18px; font-size: 0.9rem;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+  .pulse.live { background: var(--mint); animation: beat 1.6s infinite; }
+  .pulse.err  { background: var(--rose); }
+  @keyframes beat { 0%,100% { box-shadow: 0 0 0 0 rgba(111,227,174,0.5); } 50% { box-shadow: 0 0 0 7px rgba(111,227,174,0); } }
+
+  /* ---- controls ---- */
+  .controls { display: flex; gap: 10px; width: 100%; max-width: 540px; margin-top: 16px; }
+  .controls button {
+    flex: 1; padding: 15px 8px; font-size: 0.95rem; font-weight: 700;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: var(--night2); color: var(--cream); cursor: pointer;
+    transition: transform 0.12s;
+  }
+  .controls button:active { transform: scale(0.97); }
+  .controls button:disabled { opacity: 0.4; cursor: default; transform: none; }
+  #torchBtn.on { border: none; background: linear-gradient(180deg, var(--amber2), var(--amber)); color: #2a1c06; }
+
+  /* ---- soundboard ---- */
+  .soundboard {
+    width: 100%; max-width: 540px; margin-top: 18px;
+    background: var(--night2); border: 1px solid var(--line); border-radius: 18px;
+    padding: 16px;
+  }
+  .soundboard h2 {
+    font-size: 0.74rem; color: var(--dim); font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 12px;
+  }
+  .sounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 9px; }
+  .sounds button {
+    padding: 13px 6px; font-size: 0.82rem; font-weight: 700;
+    border: 1px solid var(--line); border-radius: 14px;
+    background: var(--night); color: var(--cream); cursor: pointer;
+    transition: transform 0.12s, border-color 0.2s;
+  }
+  .sounds button:active { transform: scale(0.95); }
+  .sounds button:disabled { opacity: 0.4; transform: none; }
+  .sounds button .ico { display: block; font-size: 1.45rem; margin-bottom: 5px; }
+  .sounds button.played { border-color: var(--mint); }
+
+  .hint { color: var(--dim); font-size: 0.8rem; margin-top: 14px; max-width: 540px; text-align: center; line-height: 1.6; }
+
+  /* ---- password gate ---- */
+  .gate {
+    position: fixed; inset: 0; z-index: 100;
+    background: var(--night);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; padding: 24px;
+  }
+  .gate.hidden { display: none; }
+  .gate h2 { font-family: "Fredoka", sans-serif; font-size: 1.8rem; }
+  .gate h2 em { font-style: normal; color: var(--amber); }
+  .gate p { color: var(--dim); font-size: 0.9rem; }
+  .gate form { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; }
+  .gate input {
+    padding: 14px 18px; border-radius: 14px; border: 2px solid var(--line);
+    background: var(--night2); color: var(--cream); font-size: 1rem;
+    font-family: inherit; outline: none; text-align: center;
+  }
+  .gate input:focus { border-color: var(--amber); }
+  .gate button {
+    padding: 14px; border-radius: 14px; border: none;
+    background: linear-gradient(180deg, var(--amber2), var(--amber));
+    color: #2a1c06; font-size: 1rem; font-weight: 700; cursor: pointer;
+    font-family: inherit;
+  }
+  .gate button:active { transform: scale(0.97); }
+  .gate .error { color: var(--rose); font-size: 0.85rem; min-height: 1.2em; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ear, .screen, .controls button, .sounds button { transition: none; }
+    .pulse.live { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <!-- Password gate -->
+  <div class="gate" id="gate">
+    <h2>🐾 Bella<em>Cam</em></h2>
+    <p>Enter password to watch the livestream</p>
+    <form id="gateForm">
+      <input type="password" id="gatePass" placeholder="Password" autocomplete="off" autofocus />
+      <button type="submit">Enter</button>
+      <div class="error" id="gateError"></div>
+    </form>
+  </div>
+
+  <div class="moon">🌙</div>
+  <header>
+    <h1>🐾 Bella<em>Cam</em></h1>
+    <div class="role">Live · see what Bella is up to</div>
+  </header>
+
+  <div class="frame" id="frame">
+    <div class="ear left"><svg viewBox="0 0 44 30"><path d="M3 30 L14 3 L34 21 Z"/></svg></div>
+    <div class="ear right"><svg viewBox="0 0 44 30"><path d="M41 30 L30 3 L10 21 Z"/></svg></div>
+    <div class="screen">
+      <video id="remote" autoplay playsinline></video>
+      <div class="overlay" id="overlay">
+        <div class="cat" id="overlayCat">😴</div>
+        <div id="overlayText">Connecting…</div>
+      </div>
+      <div class="live-tag">● LIVE</div>
+      <div class="watchers">👀 <b id="watchCount">1</b> watching</div>
+    </div>
+  </div>
+
+  <div class="status">
+    <div class="pulse" id="dot"></div>
+    <span id="statusText">Connecting…</span>
+  </div>
+
+  <div class="controls">
+    <button id="torchBtn" disabled>🔦 Light</button>
+    <button id="muteBtn" disabled>🔇 Muted</button>
+  </div>
+
+  <div class="soundboard">
+    <h2>Call Bella · plays on the camera phone</h2>
+    <div class="sounds">
+      <button data-sound="pspsps" disabled><span class="ico">🗣️</span>Pspsps</button>
+      <button data-sound="birds" disabled><span class="ico">🐦</span>Birds</button>
+      <button data-sound="mouse" disabled><span class="ico">🐭</span>Mouse</button>
+      <button data-sound="crinkle" disabled><span class="ico">🍬</span>Treats</button>
+      <button data-sound="bell" disabled><span class="ico">🔔</span>Bell</button>
+    </div>
+  </div>
+
+  <p class="hint">
+    Connects automatically — if the camera is asleep, this page keeps retrying.<br>
+    Unmute to hear the room. Video streams straight from the camera phone; nothing is recorded.
+  </p>
+
+<script>
+(() => {
+  // ---- Password gate ----
+  const gate = document.getElementById("gate");
+  const gateForm = document.getElementById("gateForm");
+  const gatePass = document.getElementById("gatePass");
+  const gateError = document.getElementById("gateError");
+
+  // Check if already authenticated this session
+  if (sessionStorage.getItem("catcam-auth") === "1") {
+    gate.classList.add("hidden");
+    startViewer();
+  }
+
+  gateForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    gateError.textContent = "";
+    try {
+      const res = await fetch("/api/verify-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: gatePass.value }),
+      });
+      if (res.ok) {
+        sessionStorage.setItem("catcam-auth", "1");
+        gate.classList.add("hidden");
+        startViewer();
+      } else {
+        gateError.textContent = "Wrong password. Try again.";
+        gatePass.value = "";
+        gatePass.focus();
+      }
+    } catch {
+      gateError.textContent = "Connection error. Try again.";
+    }
+  });
+
+  function startViewer() {
+  // No pairing: fixed room, same default as the camera page.
+  const params = new URLSearchParams(location.search);
+  let KEY = params.get("key");
+  if (KEY) localStorage.setItem("catcam-key", KEY);
+  else KEY = localStorage.getItem("catcam-key") || "bella";
+  const CAM_ID = "catcam-host-" + KEY;
+
+  const video = document.getElementById("remote");
+  const frame = document.getElementById("frame");
+  const overlayText = document.getElementById("overlayText");
+  const overlayCat = document.getElementById("overlayCat");
+  const dot = document.getElementById("dot");
+  const statusText = document.getElementById("statusText");
+  const torchBtn = document.getElementById("torchBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const watchCount = document.getElementById("watchCount");
+  const soundBtns = [...document.querySelectorAll(".sounds button")];
+
+  let peer = null, conn = null, torchOn = false, retryTimer = null;
+  video.muted = true; // start muted so autoplay never blocks
+
+  function setStatus(text, mode) {
+    statusText.textContent = text;
+    dot.className = "pulse" + (mode ? " " + mode : "");
+    if (mode !== "live") {
+      overlayText.textContent = text;
+      overlayCat.textContent = mode === "err" ? "😴" : "🐈";
+    }
+    frame.classList.toggle("live", mode === "live");
+  }
+  function setControls(enabled) {
+    torchBtn.disabled = !enabled;
+    muteBtn.disabled = !enabled;
+    soundBtns.forEach(b => b.disabled = !enabled);
+  }
+  function scheduleRetry(seconds) {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(connect, seconds * 1000);
+  }
+
+  function connect() {
+    clearTimeout(retryTimer);
+    setStatus("Connecting…");
+    if (peer) { try { peer.destroy(); } catch (e) {} }
+
+    peer = new Peer({
+      host: location.hostname,
+      port: location.port || (location.protocol === "https:" ? 443 : 80),
+      path: "/peerjs",
+      secure: location.protocol === "https:",
+    });
+
+    peer.on("open", () => {
+      conn = peer.connect(CAM_ID, { reliable: true });
+      conn.on("open", () => setStatus("Found the camera — waiting for video…"));
+
+      conn.on("data", (msg) => {
+        if (typeof msg !== "string") return;
+        if (msg === "torch-is-on")  { torchOn = true;  torchBtn.classList.add("on");  torchBtn.textContent = "🔦 Light ON"; }
+        if (msg === "torch-is-off") { torchOn = false; torchBtn.classList.remove("on"); torchBtn.textContent = "🔦 Light"; }
+        if (msg === "torch-unsupported") { torchBtn.textContent = "🔦 N/A"; torchBtn.disabled = true; }
+        if (msg.startsWith("viewers:")) watchCount.textContent = msg.slice(8);
+        if (msg.startsWith("sound-played:")) {
+          const name = msg.slice(13);
+          const btn = soundBtns.find(b => b.dataset.sound === name);
+          if (btn) { btn.classList.add("played"); setTimeout(() => btn.classList.remove("played"), 900); }
+        }
+      });
+
+      conn.on("close", () => {
+        setStatus("Camera went offline · retrying…", "err");
+        setControls(false);
+        scheduleRetry(8);
+      });
+      conn.on("error", () => {
+        setStatus("Lost the camera · retrying…", "err");
+        setControls(false);
+        scheduleRetry(8);
+      });
+    });
+
+    peer.on("call", (call) => {
+      call.answer(); // receive-only
+      call.on("stream", (remoteStream) => {
+        video.srcObject = remoteStream;
+        setControls(true);
+        setStatus("Live · watching Bella", "live");
+      });
+      call.on("close", () => {
+        setStatus("Stream ended · retrying…", "err");
+        setControls(false);
+        scheduleRetry(8);
+      });
+    });
+
+    peer.on("error", (err) => {
+      if (err.type === "peer-unavailable") {
+        setStatus("Camera is asleep · retrying every 8s…", "err");
+      } else {
+        setStatus("Connection hiccup (" + err.type + ") · retrying…", "err");
+      }
+      setControls(false);
+      scheduleRetry(8);
+    });
+  }
+
+  torchBtn.addEventListener("click", () => {
+    if (conn && conn.open) conn.send(torchOn ? "torch-off" : "torch-on");
+  });
+
+  muteBtn.addEventListener("click", () => {
+    video.muted = !video.muted;
+    muteBtn.textContent = video.muted ? "🔇 Muted" : "🔊 Sound on";
+  });
+
+  soundBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (conn && conn.open) conn.send("sound:" + btn.dataset.sound);
+    });
+  });
+
+  connect(); // straight in — no buttons, no pairing
+  } // end startViewer
+})();
+</script>
+</body>
+</html>

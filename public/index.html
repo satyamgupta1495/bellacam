@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CatCam</title>
+<style>
+  :root { --bg:#15171c; --panel:#1e2128; --line:#2c303a; --text:#e8e6df; --dim:#8a8f9c; --amber:#ffb43a; --green:#5dd39e; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif;
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+         justify-content: center; padding: 24px; gap: 14px; }
+  h1 { font-size: 2rem; } h1 span { color: var(--amber); }
+  p { color: var(--dim); margin-bottom: 10px; }
+  a { display: block; width: 100%; max-width: 380px; text-align: center; text-decoration: none;
+      padding: 18px; border-radius: 14px; font-weight: 700; font-size: 1.05rem; }
+  .cam { background: var(--amber); color: #1a1405; }
+  .view { background: var(--green); color: #07241a; }
+  small { color: var(--dim); max-width: 380px; text-align: center; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <h1>🐾 Cat<span>Cam</span></h1>
+  <p>Keep an eye on the cat from anywhere.</p>
+  <a class="cam" href="/camera">📷 I'm the camera phone</a>
+  <a class="view" href="/viewer">👀 I want to watch the cat</a>
+  <small>Tip: add <b>?key=yoursecret</b> to both URLs (same key on both) so only you can connect.</small>
+</body>
+</html>

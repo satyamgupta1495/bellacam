@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>BellaCam · Camera</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --night:  #12141d;
+    --night2: #1a1d2b;
+    --line:   #2a2e42;
+    --cream:  #f2ead8;
+    --dim:    #8d93ab;
+    --amber:  #ffb45e;
+    --amber2: #ffd9a8;
+    --mint:   #6fe3ae;
+    --rose:   #ff7a7a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background-color: var(--night);
+    /* cute minimal: scattered paw prints */
+    background-image:
+      radial-gradient(1200px 500px at 50% -10%, #1d2133 0%, rgba(18,20,29,0) 60%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23f2ead8' fill-opacity='0.045'%3E%3Cg transform='translate(38 42) rotate(-18)'%3E%3Cellipse cx='0' cy='6' rx='8' ry='6.5'/%3E%3Cellipse cx='-8' cy='-4' rx='3' ry='4'/%3E%3Cellipse cx='0' cy='-7' rx='3' ry='4'/%3E%3Cellipse cx='8' cy='-4' rx='3' ry='4'/%3E%3C/g%3E%3Cg transform='translate(128 120) rotate(14)'%3E%3Cellipse cx='0' cy='6' rx='8' ry='6.5'/%3E%3Cellipse cx='-8' cy='-4' rx='3' ry='4'/%3E%3Cellipse cx='0' cy='-7' rx='3' ry='4'/%3E%3Cellipse cx='8' cy='-4' rx='3' ry='4'/%3E%3C/g%3E%3Cg transform='translate(150 30) rotate(30) scale(0.7)'%3E%3Cellipse cx='0' cy='6' rx='8' ry='6.5'/%3E%3Cellipse cx='-8' cy='-4' rx='3' ry='4'/%3E%3Cellipse cx='0' cy='-7' rx='3' ry='4'/%3E%3Cellipse cx='8' cy='-4' rx='3' ry='4'/%3E%3C/g%3E%3Cg transform='translate(60 150) rotate(-30) scale(0.7)'%3E%3Cellipse cx='0' cy='6' rx='8' ry='6.5'/%3E%3Cellipse cx='-8' cy='-4' rx='3' ry='4'/%3E%3Cellipse cx='0' cy='-7' rx='3' ry='4'/%3E%3Cellipse cx='8' cy='-4' rx='3' ry='4'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    color: var(--cream);
+    font-family: "Nunito", system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 22px 16px 44px;
+  }
+  header { text-align: center; position: relative; }
+  h1 { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 1.6rem; }
+  h1 em { font-style: normal; color: var(--amber); }
+  .moon { position: fixed; top: 18px; right: 20px; font-size: 1.3rem; opacity: 0.55; pointer-events: none; }
+  .role { color: var(--dim); font-size: 0.85rem; margin-top: 2px; }
+
+  /* ---- cat-face video frame ---- */
+  .frame { position: relative; width: 100%; max-width: 460px; margin-top: 30px; }
+  .ear {
+    position: absolute; top: -15px; width: 44px; height: 30px;
+    transition: transform 0.45s cubic-bezier(.34,1.56,.64,1);
+  }
+  .ear svg { width: 100%; height: 100%; fill: var(--night2); stroke: var(--line); stroke-width: 2; }
+  .ear.left  { left: 9%;  transform-origin: bottom right; transform: rotate(-6deg); }
+  .ear.right { right: 9%; transform-origin: bottom left;  transform: rotate(6deg); }
+  .frame.live .ear.left  { transform: rotate(-16deg) translateY(-5px); }
+  .frame.live .ear.right { transform: rotate(16deg)  translateY(-5px); }
+  .frame.live .ear svg { stroke: var(--mint); }
+
+  .screen {
+    position: relative; border-radius: 22px; overflow: hidden;
+    border: 2px solid var(--line);
+    box-shadow: 0 18px 50px -22px rgba(0,0,0,0.9);
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .frame.live .screen {
+    border-color: var(--mint);
+    box-shadow: 0 0 0 4px rgba(111,227,174,0.12), 0 18px 50px -22px rgba(0,0,0,0.9);
+  }
+  video { display: block; width: 100%; aspect-ratio: 3/4; object-fit: cover; background: #07080d; }
+
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px;
+    background: radial-gradient(closest-side, #11131c, #0a0b12);
+    color: var(--dim); font-size: 0.9rem; text-align: center; padding: 20px;
+  }
+  .overlay .cat { font-size: 3rem; }
+  .frame.started .overlay { display: none; }
+
+  .watchers {
+    position: absolute; top: 12px; right: 12px; z-index: 2;
+    background: rgba(13,15,22,0.78); backdrop-filter: blur(4px);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 13px; font-size: 0.82rem; font-weight: 700; color: var(--cream);
+  }
+  .watchers b { color: var(--mint); }
+
+  /* ---- status pill ---- */
+  .status {
+    margin-top: 16px; width: 100%; max-width: 460px;
+    background: var(--night2); border: 1px solid var(--line); border-radius: 999px;
+    padding: 11px 18px; font-size: 0.9rem;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+  .pulse.live { background: var(--mint); animation: beat 1.6s infinite; }
+  .pulse.err  { background: var(--rose); }
+  @keyframes beat { 0%,100% { box-shadow: 0 0 0 0 rgba(111,227,174,0.5); } 50% { box-shadow: 0 0 0 7px rgba(111,227,174,0); } }
+  .torch-badge { margin-left: auto; font-size: 0.8rem; color: var(--dim); font-weight: 700; }
+  .torch-badge.on { color: var(--amber); }
+
+  .go {
+    margin-top: 18px; width: 100%; max-width: 460px; padding: 17px;
+    font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 1.1rem;
+    border: none; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(180deg, var(--amber2), var(--amber));
+    color: #2a1c06;
+    box-shadow: 0 10px 28px -10px rgba(255,180,94,0.55);
+    transition: transform 0.12s;
+  }
+  .go:active { transform: scale(0.98); }
+  .go:disabled { opacity: 0.45; box-shadow: none; }
+
+  .steps { color: var(--dim); font-size: 0.8rem; margin-top: 16px; max-width: 460px; line-height: 1.7; text-align: center; }
+  .steps b { color: var(--cream); font-weight: 700; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ear, .screen, .go { transition: none; }
+    .pulse.live { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="moon">🌙</div>
+  <header>
+    <h1>🐾 Bella<em>Cam</em></h1>
+    <div class="role">Camera phone · point me at Bella</div>
+  </header>
+
+  <div class="frame" id="frame">
+    <div class="ear left"><svg viewBox="0 0 44 30"><path d="M3 30 L14 3 L34 21 Z"/></svg></div>
+    <div class="ear right"><svg viewBox="0 0 44 30"><path d="M41 30 L30 3 L10 21 Z"/></svg></div>
+    <div class="screen">
+      <div class="watchers">👀 <b id="watchCount">0</b> watching</div>
+      <video id="preview" autoplay muted playsinline></video>
+      <div class="overlay">
+        <div class="cat">😺</div>
+        <div>Camera is off<br>Tap the button below to start watching over Bella</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status">
+    <div class="pulse" id="dot"></div>
+    <span id="statusText">Ready when you are</span>
+    <span class="torch-badge" id="torchBadge">🔦 off</span>
+  </div>
+
+  <button class="go" id="startBtn">Start the camera</button>
+
+  <p class="steps">
+    <b>1.</b> Tap start &nbsp;·&nbsp; <b>2.</b> Allow camera &amp; mic &nbsp;·&nbsp; <b>3.</b> Plug the phone in<br>
+    Turn the <b>media volume up</b> — remote sounds play from this phone.
+  </p>
+
+<script>
+(() => {
+  // No pairing: fixed room. Anyone with the link can watch.
+  // (Optional: visit once with ?key=SOMETHING on BOTH pages to lock it again.)
+  const params = new URLSearchParams(location.search);
+  let KEY = params.get("key");
+  if (KEY) localStorage.setItem("catcam-key", KEY);
+  else KEY = localStorage.getItem("catcam-key") || "bella";
+  const CAM_ID = "catcam-host-" + KEY;
+
+  const video = document.getElementById("preview");
+  const frame = document.getElementById("frame");
+  const dot = document.getElementById("dot");
+  const statusText = document.getElementById("statusText");
+  const startBtn = document.getElementById("startBtn");
+  const torchBadge = document.getElementById("torchBadge");
+  const watchCount = document.getElementById("watchCount");
+
+  let stream = null, videoTrack = null, torchOn = false, peer = null;
+  const viewers = new Map(); // peerId -> { conn, call }
+
+  function setStatus(text, mode) {
+    statusText.textContent = text;
+    dot.className = "pulse" + (mode ? " " + mode : "");
+    frame.classList.toggle("live", mode === "live");
+  }
+
+  function broadcastCount() {
+    const n = viewers.size;
+    watchCount.textContent = n;
+    for (const { conn } of viewers.values()) {
+      if (conn.open) conn.send("viewers:" + n);
+    }
+    if (n > 0) setStatus("Streaming · " + n + " watching", "live");
+    else if (peer && !peer.disconnected) setStatus("Ready · waiting for a viewer", "live");
+  }
+
+  // ---------- Synthesized cat-calling sounds ----------
+  const Sounds = (() => {
+    let ctx = null;
+    function init() {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === "suspended") ctx.resume();
+    }
+    function noiseBuf(dur) {
+      const buf = ctx.createBuffer(1, Math.max(1, ctx.sampleRate * dur), ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      return buf;
+    }
+    function pspsps() {
+      const t0 = ctx.currentTime + 0.05;
+      for (let i = 0; i < 5; i++) {
+        const t = t0 + i * 0.26;
+        const src = ctx.createBufferSource(); src.buffer = noiseBuf(0.16);
+        const bp = ctx.createBiquadFilter(); bp.type = "bandpass";
+        bp.frequency.value = 6200; bp.Q.value = 0.7;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(1.0, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+        src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+        src.start(t);
+      }
+    }
+    function birds() {
+      let t = ctx.currentTime + 0.05;
+      for (let i = 0; i < 7; i++) {
+        const o = ctx.createOscillator(); o.type = "sine";
+        const g = ctx.createGain();
+        const f0 = 2800 + Math.random() * 900;
+        const dur = 0.10 + Math.random() * 0.09;
+        o.frequency.setValueAtTime(f0, t);
+        o.frequency.exponentialRampToValueAtTime(f0 + 1400, t + dur * 0.55);
+        o.frequency.exponentialRampToValueAtTime(f0 * 0.85, t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.7, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t + dur + 0.05);
+        t += dur + 0.05 + Math.random() * 0.18;
+      }
+    }
+    function mouse() {
+      let t = ctx.currentTime + 0.05;
+      for (let i = 0; i < 4; i++) {
+        const o = ctx.createOscillator(); o.type = "sine";
+        const g = ctx.createGain();
+        const dur = 0.18 + Math.random() * 0.1;
+        o.frequency.setValueAtTime(3400, t);
+        o.frequency.exponentialRampToValueAtTime(5400, t + dur * 0.45);
+        o.frequency.exponentialRampToValueAtTime(3000, t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.65, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t + dur + 0.05);
+        t += dur + 0.12 + Math.random() * 0.25;
+      }
+    }
+    function crinkle() {
+      const t0 = ctx.currentTime + 0.05;
+      for (let i = 0; i < 55; i++) {
+        const t = t0 + Math.random() * 1.6;
+        const src = ctx.createBufferSource(); src.buffer = noiseBuf(0.018 + Math.random() * 0.02);
+        const hp = ctx.createBiquadFilter(); hp.type = "highpass";
+        hp.frequency.value = 2500 + Math.random() * 4500;
+        const g = ctx.createGain();
+        g.gain.value = 0.1 + Math.random() * 0.55;
+        src.connect(hp); hp.connect(g); g.connect(ctx.destination);
+        src.start(t);
+      }
+    }
+    function bell() {
+      const t = ctx.currentTime + 0.05;
+      [[1320, 0.8], [2640, 0.35], [3960, 0.15]].forEach(([f, v]) => {
+        const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = f;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(v, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t + 1.5);
+      });
+    }
+    return { init, pspsps, birds, mouse, crinkle, bell };
+  })();
+
+  async function setTorch(on) {
+    if (!videoTrack) return false;
+    try {
+      await videoTrack.applyConstraints({ advanced: [{ torch: on }] });
+      torchOn = on;
+      torchBadge.textContent = on ? "🔦 ON" : "🔦 off";
+      torchBadge.className = "torch-badge" + (on ? " on" : "");
+      return true;
+    } catch (e) { return false; }
+  }
+
+  async function keepAwake() {
+    try {
+      if ("wakeLock" in navigator) {
+        let lock = await navigator.wakeLock.request("screen");
+        document.addEventListener("visibilitychange", async () => {
+          if (document.visibilityState === "visible") {
+            lock = await navigator.wakeLock.request("screen");
+          }
+        });
+      }
+    } catch (e) {}
+  }
+
+  function handleConnection(conn) {
+    conn.on("open", () => {
+      const call = peer.call(conn.peer, stream);
+      viewers.set(conn.peer, { conn, call });
+      broadcastCount();
+
+      conn.on("data", async (msg) => {
+        if (typeof msg !== "string") return;
+        if (msg === "torch-on" || msg === "torch-off") {
+          const ok = await setTorch(msg === "torch-on");
+          conn.send(ok ? (torchOn ? "torch-is-on" : "torch-is-off") : "torch-unsupported");
+        } else if (msg.startsWith("sound:")) {
+          const name = msg.slice(6);
+          if (Sounds[name] && name !== "init") {
+            Sounds[name]();
+            conn.send("sound-played:" + name);
+          }
+        }
+      });
+
+      const drop = () => {
+        const v = viewers.get(conn.peer);
+        if (v) { try { v.call.close(); } catch (e) {} viewers.delete(conn.peer); }
+        broadcastCount();
+      };
+      conn.on("close", drop);
+      conn.on("error", drop);
+    });
+  }
+
+  function startPeer() {
+    peer = new Peer(CAM_ID, {
+      host: location.hostname,
+      port: location.port || (location.protocol === "https:" ? 443 : 80),
+      path: "/peerjs",
+      secure: location.protocol === "https:",
+    });
+    peer.on("open", () => setStatus("Ready · waiting for a viewer", "live"));
+    peer.on("connection", handleConnection);
+    peer.on("disconnected", () => { setStatus("Reconnecting to server…"); peer.reconnect(); });
+    peer.on("error", (err) => {
+      if (err.type === "unavailable-id") {
+        setStatus("Another camera is already live with this link", "err");
+      } else {
+        setStatus("Connection hiccup (" + err.type + ") · retrying in 5s", "err");
+        setTimeout(() => { try { peer.destroy(); } catch (e) {} startPeer(); }, 5000);
+      }
+    });
+  }
+
+  startBtn.addEventListener("click", async () => {
+    startBtn.disabled = true;
+    Sounds.init();
+    setStatus("Asking for camera permission…");
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: true,
+      });
+    } catch (e) {
+      setStatus("Camera blocked — allow it in the browser and reload", "err");
+      startBtn.disabled = false;
+      return;
+    }
+    videoTrack = stream.getVideoTracks()[0];
+    video.srcObject = stream;
+    frame.classList.add("started");
+    startBtn.textContent = "Camera is running";
+    keepAwake();
+    setStatus("Connecting to server…");
+    startPeer();
+  });
+})();
+</script>
+</body>
+</html>
